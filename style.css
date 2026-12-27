@@ -1,0 +1,146 @@
+/* ===== 1. إعدادات عامة وتصفير المسافات الافتراضية للمتصفح ===== */
+* {
+  box-sizing: border-box; /* يحسب الحواف والمسافات الداخلية من ضمن حجم العنصر */
+  margin: 0; /* يلغي الهوامش الخارجية الافتراضية */
+  padding: 0; /* يلغي المسافات الداخلية الافتراضية */
+}
+
+/* ===== 2. تنسيق خلفية الصفحة والخط الأساسي ===== */
+body {
+  background: #0b0f17; /* لون الخلفية الداكن */
+  color: #e5e7eb; /* لون النص الأساسي (أبيض مائل للرمادي) */
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; /* نوع الخط */
+  line-height: 1.6; /* المسافة بين السطور */
+}
+
+/* ===== 3. الشريط العلوي (Navbar) ===== */
+.navbar {
+  display: flex; /* يرتب العناصر جنب بعض */
+  justify-content: space-between; /* يبعد الشعار عن الروابط */
+  align-items: center; /* يوسّط العناصر عموديًا */
+  padding: 18px 32px; /* مسافة داخلية (فوق وتحت 18، يمين ويسار 32) */
+  background: #111827; /* خلفية الشريط */
+  border-bottom: 1px solid #1f2937; /* خط رفيع أسفل الشريط */
+  position: sticky; /* يخلي الشريط ثابت فوق وأنت تنزل بالصفحة */
+  top: 0;
+}
+
+.brand {
+  font-size: 1.2rem; /* حجم اسم الموقع */
+  font-weight: 700; /* خط عريض */
+  color: #38bdf8; /* لون أزرق سماوي */
+}
+
+.navbar nav {
+  display: flex;
+  gap: 20px; /* المسافة بين روابط القائمة */
+}
+
+.navbar a {
+  color: #cbd5e1; /* لون الروابط */
+  text-decoration: none; /* يشيل الخط اللي تحت الرابط */
+  font-weight: 500;
+}
+
+.navbar a:hover {
+  color: #38bdf8; /* يتغير لون الرابط للأزرق لما تمرر الماوس */
+}
+
+/* ===== 4. الحاوية الرئيسية للمحتوى ===== */
+.container {
+  max-width: 1050px; /* أقصى عرض للمحتوى عشان ما يتشتت بالشاشات الكبيرة */
+  margin: 0 auto; /* يوسّط المحتوى في نص الشاشة */
+  padding: 40px 24px 72px; /* مسافات داخلية من الأطراف */
+}
+
+/* ===== 5. قسم العنوان الترحيبي (Hero) ===== */
+.hero {
+  text-align: center; /* يوسّط النص */
+  margin-bottom: 40px; /* مسافة تحت القسم */
+}
+
+.hero h1 {
+  font-size: 2.2rem; /* حجم العنوان الكبير */
+  margin-bottom: 10px;
+  color: #f8fafc;
+}
+
+.hero p {
+  color: #94a3b8; /* لون رمادي هادئ للوصف */
+}
+
+/* ===== 6. شبكة عرض الألعاب (Grid) ===== */
+.grid {
+  display: grid; /* نظام الشبكة */
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); /* يرتب الكروت تلقائيًا حسب عرض الشاشة */
+  gap: 20px; /* المسافة بين الكروت */
+  margin-bottom: 48px;
+}
+
+/* ===== 7. تصميم كرت اللعبة الواحد ===== */
+.card {
+  background: #111827; /* خلفية الكرت */
+  border: 1px solid #1f2937; /* إطار خفيف حول الكرت */
+  border-radius: 14px; /* تدوير زوايا الكرت */
+  padding: 24px; /* مسافة داخلية */
+  display: flex;
+  flex-direction: column; /* يرتب محتوى الكرت تحت بعض */
+  gap: 12px; /* مسافة بين العناصر داخل الكرت */
+  transition: transform 0.2s ease, border-color 0.2s ease; /* نعومة الحركة عند التمرير */
+}
+
+.card:hover {
+  transform: translateY(-4px); /* يرفع الكرت شوي لفوق لما تمرر الماوس */
+  border-color: #38bdf8; /* يغيّر لون الإطار للأزرق */
+}
+
+.tag {
+  font-size: 0.8rem; /* حجم النص الصغير (مثل: 01 • كلاسيك) */
+  color: #38bdf8;
+  font-weight: 600;
+}
+
+.card h2 {
+  font-size: 1.25rem;
+  color: #f8fafc;
+}
+
+.card p {
+  color: #94a3b8;
+  font-size: 0.95rem;
+  flex-grow: 1; /* يخلي الوصف يتمدد عشان تظل الأزرار في نفس المستوى */
+}
+
+/* ===== 8. تصميم زر "العب الآن" ===== */
+.btn {
+  display: inline-block;
+  text-align: center; /* يوسّط النص داخل الزر */
+  background: #38bdf8; /* لون الزر */
+  color: #0b0f17; /* لون النص داخل الزر (داكن عشان يوضح) */
+  font-weight: 700;
+  text-decoration: none;
+  padding: 10px 16px; /* حجم الزر */
+  border-radius: 8px; /* تدوير زوايا الزر */
+  margin-top: 6px;
+}
+
+.btn:hover {
+  background: #7dd3fc; /* يفتح لون الزر عند تمرير الماوس */
+}
+
+/* ===== 9. قسم "عن المشروع" بالأسفل ===== */
+.about {
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 14px;
+  padding: 24px;
+}
+
+.about h2 {
+  margin-bottom: 8px;
+  color: #f8fafc;
+}
+
+.about p {
+  color: #94a3b8;
+}

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تخمين الأرقام — أركيد فارس</title>
+  <style>
+    /* 1. تصفير المسافات وتنسيق الخلفية الداكنة */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0b0f17;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 16px;
+      gap: 20px;
+    }
+
+    /* 2. شريط علوي للرجوع والعنوان */
+    .top-bar {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .back-link {
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .back-link:hover {
+      color: #7dd3fc;
+    }
+
+    /* 3. كرت اللعبة الرئيسي */
+    .game-card {
+      width: 100%;
+      max-width: 460px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: #0b0f17;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-box span {
+      display: block;
+      color: #94a3b8;
+      font-size: 0.85rem;
+    }
+
+    .stat-box strong {
+      color: #38bdf8;
+      font-size: 1.3rem;
+    }
+
+    .hint {
+      background: #0b0f17;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: #f8fafc;
+    }
+
+    .hint.high {
+      border-color: #f59e0b;
+      color: #fbbf24;
+    }
+
+    .hint.low {
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+
+    .hint.win {
+      border-color: #22c55e;
+      color: #4ade80;
+    }
+
+    /* 4. حقل الإدخال والأزرار */
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="number"] {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0b0f17;
+      color: #f8fafc;
+      font-size: 1.1rem;
+      text-align: center;
+    }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: #38bdf8;
+    }
+
+    .btn {
+      padding: 12px 18px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: #38bdf8;
+      color: #0b0f17;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #7dd3fc;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn.secondary {
+      width: 100%;
+      background: #1f2937;
+      color: #e5e7eb;
+    }
+
+    .btn.secondary:hover {
+      background: #334155;
+    }
+
+    .history {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 28px;
+    }
+
+    .chip {
+      background: #0b0f17;
+      border: 1px solid #1f2937;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <a class="back-link" href="index.html">← الرئيسية</a>
+    <h1>تخمين الأرقام</h1>
+  </div>
+
+  <main class="game-card">
+    <p style="color: #94a3b8; text-align: center;">
+      اخترت رقمًا بين <strong>1</strong> و <strong>100</strong>. حاول تعرفه بأقل محاولات!
+    </p>
+
+    <div class="stats">
+      <div class="stat-box">
+        <span>المحاولات</span>
+        <strong id="attemptsEl">0</strong>
+      </div>
+      <div class="stat-box">
+        <span>أفضل نتيجة</span>
+        <strong id="bestEl">—</strong>
+      </div>
+    </div>
+
+    <div id="hintEl" class="hint">اكتب رقمًا واضغط "تخمّن"</div>
+
+    <form id="guessForm" class="input-row">
+      <input
+        id="guessInput"
+        type="number"
+        min="1"
+        max="100"
+        placeholder="1 - 100"
+        required
+      />
+      <button id="guessBtn" class="btn" type="submit">تخمّن</button>
+    </form>
+
+    <div id="historyEl" class="history"></div>
+
+    <button id="resetBtn" class="btn secondary" type="button">جولة جديدة</button>
+  </main>
+
+  <script>
+    // 5. ربط العناصر وحفظ أفضل نتيجة محليًا
+    const STORAGE_KEY = "faris_arcade_guess_best";
+    const attemptsEl = document.getElementById("attemptsEl");
+    const bestEl = document.getElementById("bestEl");
+    const hintEl = document.getElementById("hintEl");
+    const guessForm = document.getElementById("guessForm");
+    const guessInput = document.getElementById("guessInput");
+    const guessBtn = document.getElementById("guessBtn");
+    const historyEl = document.getElementById("historyEl");
+    const resetBtn = document.getElementById("resetBtn");
+
+    let secretNumber = 0;
+    let attempts = 0;
+    let gameWon = false;
+
+    function loadBest() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      bestEl.textContent = saved ? `${saved} محاولة` : "—";
+    }
+
+    // 6. بدء جولة جديدة وتوليد رقم عشوائي من 1 إلى 100
+    function startRound() {
+      secretNumber = Math.floor(Math.random() * 100) + 1;
+      attempts = 0;
+      gameWon = false;
+      attemptsEl.textContent = "0";
+      historyEl.innerHTML = "";
+      hintEl.textContent = "اكتب رقمًا واضغط \"تخمّن\"";
+      hintEl.className = "hint";
+      guessInput.disabled = false;
+      guessBtn.disabled = false;
+      guessInput.value = "";
+      guessInput.focus();
+      loadBest();
+    }
+
+    function addHistoryChip(value, label) {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = `${value} (${label})`;
+      historyEl.appendChild(chip);
+    }
+
+    // 7. التحقق من التخمين ومقارنته بالرقم السري
+    guessForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (gameWon) return;
+
+      const guess = Number(guessInput.value);
+      if (!Number.isInteger(guess) || guess < 1 || guess > 100) {
+        hintEl.textContent = "أدخل رقمًا صحيحًا بين 1 و 100";
+        hintEl.className = "hint high";
+        return;
+      }
+
+      attempts += 1;
+      attemptsEl.textContent = String(attempts);
+
+      if (guess === secretNumber) {
+        gameWon = true;
+        hintEl.textContent = `مبروك! جبت الرقم ${secretNumber} في ${attempts} محاولة`;
+        hintEl.className = "hint win";
+        addHistoryChip(guess, "صح");
+        guessInput.disabled = true;
+        guessBtn.disabled = true;
+
+        const prevBest = Number(localStorage.getItem(STORAGE_KEY));
+        if (!prevBest || attempts < prevBest) {
+          localStorage.setItem(STORAGE_KEY, String(attempts));
+          loadBest();
+        }
+      } else if (guess < secretNumber) {
+        hintEl.textContent = "أعلى ↑ — الرقم السري أكبر";
+        hintEl.className = "hint low";
+        addHistoryChip(guess, "أعلى");
+      } else {
+        hintEl.textContent = "أقل ↓ — الرقم السري أصغر";
+        hintEl.className = "hint high";
+        addHistoryChip(guess, "أقل");
+      }
+
+      guessInput.value = "";
+      guessInput.focus();
+    });
+
+    resetBtn.addEventListener("click", startRound);
+
+    startRound();
+  </script>
+</body>
+</html>

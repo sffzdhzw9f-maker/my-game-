@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>اختبار ردة الفعل — أركيد فارس</title>
+  <style>
+    /* 1. تصفير المسافات وتنسيق الخلفية الداكنة */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0b0f17;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 16px;
+      gap: 20px;
+    }
+
+    /* 2. الشريط العلوي */
+    .top-bar {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .back-link {
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .back-link:hover {
+      color: #7dd3fc;
+    }
+
+    /* 3. الإحصائيات (آخر نتيجة وأفضل نتيجة) */
+    .stats {
+      width: 100%;
+      max-width: 520px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .stat-box {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat-box span {
+      display: block;
+      color: #94a3b8;
+      font-size: 0.9rem;
+    }
+
+    .stat-box strong {
+      color: #38bdf8;
+      font-size: 1.4rem;
+    }
+
+    /* 4. منطقة الاختبار القابلة للضغط */
+    .arena {
+      width: 100%;
+      max-width: 520px;
+      height: 300px;
+      border-radius: 16px;
+      border: 2px solid #1f2937;
+      background: #111827;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24px;
+      cursor: pointer;
+      user-select: none; /* يمنع تحديد النص مع الضغطة السريعة */
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .arena h2 {
+      font-size: 1.7rem;
+      margin-bottom: 8px;
+    }
+
+    .arena p {
+      color: #cbd5e1;
+      font-size: 1.05rem;
+    }
+
+    /* حالات الألوان */
+    .arena.idle {
+      background: #111827;
+      border-color: #38bdf8;
+    }
+
+    .arena.waiting {
+      background: #7f1d1d;
+      border-color: #ef4444;
+    }
+
+    .arena.ready {
+      background: #14532d;
+      border-color: #22c55e;
+    }
+
+    .arena.too-soon {
+      background: #78350f;
+      border-color: #f59e0b;
+    }
+
+    .btn {
+      width: 100%;
+      max-width: 520px;
+      padding: 12px 18px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: #1f2937;
+      color: #e5e7eb;
+    }
+
+    .btn:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <a class="back-link" href="index.html">← الرئيسية</a>
+    <h1>اختبار ردة الفعل</h1>
+  </div>
+
+  <div class="stats">
+    <div class="stat-box">
+      <span>آخر محاولة</span>
+      <strong id="lastTimeEl">—</strong>
+    </div>
+    <div class="stat-box">
+      <span>أسرع نتيجة</span>
+      <strong id="bestTimeEl">—</strong>
+    </div>
+  </div>
+
+  <main id="arena" class="arena idle">
+    <h2 id="titleEl">اضغط للبدء</h2>
+    <p id="descEl">انتظر حتى يتحول المربع للأخضر ثم اضغط فورًا</p>
+  </main>
+
+  <button id="clearBestBtn" class="btn" type="button">تصفير أفضل نتيجة</button>
+
+  <script>
+    // 5. ربط العناصر والمتغيرات الأساسية
+    const STORAGE_KEY = "faris_arcade_reaction_best";
+    const arena = document.getElementById("arena");
+    const titleEl = document.getElementById("titleEl");
+    const descEl = document.getElementById("descEl");
+    const lastTimeEl = document.getElementById("lastTimeEl");
+    const bestTimeEl = document.getElementById("bestTimeEl");
+    const clearBestBtn = document.getElementById("clearBestBtn");
+
+    // حالات اللعبة: "idle" | "waiting" | "ready" | "result"
+    let state = "idle";
+    let timerId = null;
+    let startTime = 0;
+
+    function loadBest() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      bestTimeEl.textContent = saved ? `${saved} ms` : "—";
+    }
+
+    // 6. بدء الانتظار العشوائي (من 2 إلى 5 ثواني)
+    function startWaiting() {
+      state = "waiting";
+      arena.className = "arena waiting";
+      titleEl.textContent = "انتظر الأخضر...";
+      descEl.textContent = "لا تضغط قبل ما يتغير اللون";
+
+      const randomDelay = Math.floor(Math.random() * 3000) + 2000;
+
+      timerId = setTimeout(() => {
+        state = "ready";
+        startTime = performance.now(); // أدق طريقة لحساب الوقت بالمللي ثانية
+        arena.className = "arena ready";
+        titleEl.textContent = "اضغط الآن!";
+        descEl.textContent = "بأسرع ما عندك";
+      }, randomDelay);
+    }
+
+    // 7. التعامل مع كل ضغطة على منطقة اللعب
+    arena.addEventListener("click", () => {
+      if (state === "idle" || state === "result") {
+        startWaiting();
+        return;
+      }
+
+      // لو ضغط بدري قبل الأخضر
+      if (state === "waiting") {
+        clearTimeout(timerId);
+        state = "result";
+        arena.className = "arena too-soon";
+        titleEl.textContent = "ضغطت بدري!";
+        descEl.textContent = "اضغط للمحاولة من جديد";
+        return;
+      }
+
+      // لو ضغط بعد ما صار أخضر (الحساب الصحيح)
+      if (state === "ready") {
+        const reactionMs = Math.round(performance.now() - startTime);
+        state = "result";
+        lastTimeEl.textContent = `${reactionMs} ms`;
+        arena.className = "arena idle";
+        titleEl.textContent = `${reactionMs} مللي ثانية`;
+        descEl.textContent = "اضغط للعب مرة ثانية";
+
+        const prevBest = Number(localStorage.getItem(STORAGE_KEY));
+        if (!prevBest || reactionMs < prevBest) {
+          localStorage.setItem(STORAGE_KEY, String(reactionMs));
+          loadBest();
+        }
+      }
+    });
+
+    // 8. زر تصفير أفضل نتيجة محفوظة
+    clearBestBtn.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      loadBest();
+    });
+
+    loadBest();
+  </script>
+</body>
+</html>

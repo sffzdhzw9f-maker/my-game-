@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مسار النجاة — أركيد فارس</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0b0f17;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+      gap: 16px;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .back-link {
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .back-link:hover {
+      color: #7dd3fc;
+    }
+
+    .stats {
+      display: flex;
+      gap: 16px;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .stats span {
+      color: #94a3b8;
+    }
+
+    .stats strong {
+      color: #38bdf8;
+    }
+
+    .game-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 820px;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: linear-gradient(to bottom, #0f172a 0%, #0b0f17 85%);
+      border: 2px solid #1f2937;
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    /* طبقة الرسالة فوق اللوحة (قبل البداية أو بعد الخسارة) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 15, 23, 0.72);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+      padding: 20px;
+      backdrop-filter: blur(3px);
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      font-size: 1.9rem;
+      color: #f8fafc;
+    }
+
+    .overlay p {
+      color: #cbd5e1;
+      font-size: 1rem;
+    }
+
+    .btn {
+      background: #38bdf8;
+      color: #0b0f17;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 24px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #7dd3fc;
+    }
+
+    .controls-hint {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      color: #94a3b8;
+      font-size: 0.9rem;
+    }
+
+    kbd {
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 2px 8px;
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <a class="back-link" href="index.html">← الرئيسية</a>
+    <div class="stats">
+      <div><span>النقاط:</span> <strong id="scoreEl">0</strong></div>
+      <div><span>الأفضل:</span> <strong id="bestEl">0</strong></div>
+    </div>
+  </div>
+
+  <div class="game-wrap">
+    <canvas id="gameCanvas" width="800" height="320"></canvas>
+
+    <div id="overlay" class="overlay">
+      <h2 id="overlayTitle">عدّاء النيون</h2>
+      <p id="overlayDesc">انط فوق الحواجز الحمراء، وانزل تحت العوارض البرتقالية!</p>
+      <button id="startBtn" class="btn">ابدأ الجري</button>
+    </div>
+  </div>
+
+  <div class="controls-hint">
+    <div>للقفز: <kbd>↑</kbd> أو <kbd>Space</kbd> أو <kbd>W</kbd></div>
+    <div>للانحناء: <kbd>↓</kbd> أو <kbd>S</kbd></div>
+  </div>
+
+  <script>
+    // 1. إعداد اللوحة والعناصر
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("scoreEl");
+    const bestEl = document.getElementById("bestEl");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+    const startBtn = document.getElementById("startBtn");
+
+    const STORAGE_KEY = "faris_arcade_runner_best";
+    const GROUND_Y = 265;
+    const GRAVITY = 0.72;
+
+    // 2. حالة اللعبة
+    let gameRunning = false;
+    let score = 0;
+    let speed = 6;
+    let spawnTimer = 0;
+    let animationId = null;
+
+    // 3. اللاعب
+    const player = {
+      x: 110,
+      y: GROUND_Y - 52,
+      width: 34,
+      normalHeight: 52,
+      duckHeight: 28,
+      height: 52,
+      vy: 0,
+      isGrounded: true,
+      isDucking: false
+    };
+
+    // 4. الحواجز، النجوم، وجزيئات التصادم
+    let obstacles = [];
+    let particles = [];
+    let roadOffset = 0;
+    const stars = Array.from({ length: 45 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * (GROUND_Y - 40),
+      size: Math.random() * 2 + 0.5,
+      speed: Math.random() * 0.6 + 0.2
+    }));
+
+    function loadBest() {
+      const saved = Number(localStorage.getItem(STORAGE_KEY) || 0);
+      bestEl.textContent = saved;
+      return saved;
+    }
+
+    // 5. بدء/إعادة اللعبة
+    function startGame() {
+      gameRunning = true;
+      score = 0;
+      speed = 6;
+      spawnTimer = 60;
+      obstacles = [];
+      particles = [];
+      player.height = player.normalHeight;
+      player.y = GROUND_Y - player.height;
+      player.vy = 0;
+      player.isGrounded = true;
+      player.isDucking = false;
+      scoreEl.textContent = "0";
+      overlay.classList.add("hidden");
+
+      if (animationId) cancelAnimationFrame(animationId);
+      loop();
+    }
+
+    // 6. توليد حاجز (أرضي للنط أو علوي للانحناء)
+    function spawnObstacle() {
+      const isHigh = Math.random() < 0.42; // 42% احتمال يجي حاجز علوي
+
+      if (isHigh) {
+        // حاجز علوي: لازم تنزل تحته
+        obstacles.push({
+          type: "high",
+          x: canvas.width + 20,
+          y: GROUND_Y - 66,
+          width: 48,
+          height: 30,
+          color: "#f59e0b"
+        });
+      } else {
+        // حاجز أرضي: لازم تنط فوقه
+        const height = Math.random() < 0.4 ? 50 : 36;
+        obstacles.push({
+          type: "low",
+          x: canvas.width + 20,
+          y: GROUND_Y - height,
+          width: 28,
+          height,
+          color: "#ef4444"
+        });
+      }
+    }
+
+    // 7. فحص التصادم (AABB Collision)
+    function isColliding(a, b) {
+      return (
+        a.x < b.x + b.width - 4 &&
+        a.x + a.width - 4 > b.x &&
+        a.y < b.y + b.height - 4 &&
+        a.y + a.height - 4 > b.y
+      );
+    }
+
+    // 8. مؤثر انفجار بسيط عند الخسارة
+    function createExplosion(x, y) {
+      for (let i = 0; i < 20; i++) {
+        particles.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 8,
+          vy: (Math.random() - 0.5) * 8,
+          life: 30,
+          color: i % 2 === 0 ? "#38bdf8" : "#ef4444"
+        });
+      }
+    }
+
+    function gameOver() {
+      gameRunning = false;
+      createExplosion(player.x + player.width / 2, player.y + player.height / 2);
+
+      const finalScore = Math.floor(score);
+      const prevBest = loadBest();
+      if (finalScore > prevBest) {
+        localStorage.setItem(STORAGE_KEY, String(finalScore));
+        bestEl.textContent = finalScore;
+      }
+
+      overlayTitle.textContent = "انتهت الجولة!";
+      overlayDesc.textContent = `نقاطك: ${finalScore} — اضغط للمحاولة مرة ثانية`;
+      startBtn.textContent = "إعادة اللعب";
+      overlay.classList.remove("hidden");
+    }
+
+    // 9. تحديث الفيزياء والمنطق في كل فريم
+    function update() {
+      if (!gameRunning) return;
+
+      score += 0.15;
+      scoreEl.textContent = Math.floor(score);
+      speed = Math.min(13, 6 + score / 180); // تزيد السرعة تدريجيًا
+
+      // حركة النجوم والطريق
+      stars.forEach((s) => {
+        s.x -= s.speed;
+        if (s.x < 0) s.x = canvas.width;
+      });
+      roadOffset = (roadOffset + speed) % 60;
+
+      // تحديث وضع الانحناء
+      const targetHeight = player.isDucking && player.isGrounded
+        ? player.duckHeight
+        : player.normalHeight;
+      if (player.height !== targetHeight) {
+        player.y += player.height - targetHeight;
+        player.height = targetHeight;
+      }
+
+      // تطبيق الجاذبية والقفز
+      player.vy += GRAVITY;
+      player.y += player.vy;
+      if (player.y >= GROUND_Y - player.height) {
+        player.y = GROUND_Y - player.height;
+        player.vy = 0;
+        player.isGrounded = true;
+      }
+
+      // توليد الحواجز بمسافة عشوائية
+      spawnTimer--;
+      if (spawnTimer <= 0) {
+        spawnObstacle();
+        spawnTimer = Math.max(48, Math.floor(110 - speed * 4) + Math.floor(Math.random() * 40));
+      }
+
+      // تحريك الحواجز وفحص التصادم
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.x -= speed;
+
+        if (isColliding(player, obs)) {
+          gameOver();
+          return;
+        }
+
+        if (obs.x + obs.width < -10) {
+          obstacles.splice(i, 1);
+        }
+      }
+    }
+
+    // 10. الرسم على الـ Canvas
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // النجوم
+      ctx.fillStyle = "rgba(226, 232, 240, 0.7)";
+      stars.forEach((s) => {
+        ctx.fillRect(s.x, s.y, s.size, s.size);
+      });
+
+      // خط الأرض (نيون سماوي)
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(canvas.width, GROUND_Y);
+      ctx.stroke();
+
+      // خطوط الطريق المتحركة
+      ctx.fillStyle = "#1e293b";
+      for (let x = -roadOffset; x < canvas.width; x += 60) {
+        ctx.fillRect(x, GROUND_Y + 14, 30, 5);
+      }
+
+      // رسم اللاعب (مع توهج خفيف)
+      ctx.save();
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(player.x, player.y, player.width, player.height, 8);
+      ctx.fill();
+      ctx.restore();
+
+      // عين صغيرة للاعب عشان يوضح اتجاه الجري
+      ctx.fillStyle = "#0b0f17";
+      ctx.fillRect(player.x + player.width - 12, player.y + 8, 6, 6);
+
+      // رسم الحواجز
+      obstacles.forEach((obs) => {
+        ctx.save();
+        ctx.shadowColor = obs.color;
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = obs.color;
+        ctx.beginPath();
+        ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 6);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // رسم جزيئات التصادم
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life / 30);
+        ctx.fillRect(p.x, p.y, 5, 5);
+        ctx.globalAlpha = 1;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      if (gameRunning || particles.length > 0) {
+        animationId = requestAnimationFrame(loop);
+      }
+    }
+
+    // 11. التحكم بالكيبورد
+    window.addEventListener("keydown", (e) => {
+      if (["Space", "ArrowUp", "KeyW"].includes(e.code)) {
+        e.preventDefault();
+        if (!gameRunning) {
+          startGame();
+          return;
+        }
+        if (player.isGrounded) {
+          player.vy = -13.5;
+          player.isGrounded = false;
+        }
+      }
+
+      if (["ArrowDown", "KeyS"].includes(e.code)) {
+        e.preventDefault();
+        player.isDucking = true;
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (["ArrowDown", "KeyS"].includes(e.code)) {
+        player.isDucking = false;
+      }
+    });
+
+    startBtn.addEventListener("click", startGame);
+
+    loadBest();
+    draw();
+  </script>
+</body>
+</html>
